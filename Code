@@ -1,0 +1,149 @@
+# Import Libraries
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import zipfile
+
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+
+# Step 1: Load Dataset from ZIP
+with zipfile.ZipFile("archive (5).zip") as z:
+    print("Files inside ZIP:")
+    print(z.namelist())
+
+    df = pd.read_csv(z.open("Iris.csv"))
+
+print("\nFirst 5 Rows:")
+print(df.head())
+
+print("\nDataset Shape:", df.shape)
+
+# Step 2: Prepare Features and Target
+X = df.drop(["Id", "Species"], axis=1)
+y = df["Species"]
+
+# Step 3: Split Dataset
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.2,
+    random_state=42,
+    stratify=y
+)
+
+# Step 4: Normalize Features
+scaler = StandardScaler()
+
+X_train_scaled = scaler.fit_transform(X_train)
+X_test_scaled = scaler.transform(X_test)
+
+# Step 5: Train KNN Model
+knn = KNeighborsClassifier(n_neighbors=3)
+
+knn.fit(X_train_scaled, y_train)
+
+# Step 6: Predictions
+y_pred = knn.predict(X_test_scaled)
+
+# Step 7: Evaluation
+accuracy = accuracy_score(y_test, y_pred)
+
+print("\nAccuracy Score:")
+print(accuracy)
+
+print("\nConfusion Matrix:")
+print(confusion_matrix(y_test, y_pred))
+
+print("\nClassification Report:")
+print(classification_report(y_test, y_pred))
+
+# Step 8: Test Different K Values
+k_values = range(1, 21)
+accuracies = []
+
+for k in k_values:
+    model = KNeighborsClassifier(n_neighbors=k)
+    model.fit(X_train_scaled, y_train)
+
+    pred = model.predict(X_test_scaled)
+
+    acc = accuracy_score(y_test, pred)
+    accuracies.append(acc)
+
+print("\nAccuracy for Different K Values:")
+
+for k, acc in zip(k_values, accuracies):
+    print(f"K = {k} --> Accuracy = {acc:.4f}")
+
+best_k = list(k_values)[np.argmax(accuracies)]
+best_accuracy = max(accuracies)
+
+print(f"\nBest K Value: {best_k}")
+print(f"Best Accuracy: {best_accuracy:.4f}")
+
+# Step 9: Plot K vs Accuracy
+plt.figure(figsize=(8, 5))
+plt.plot(k_values, accuracies, marker='o')
+
+plt.title("KNN Accuracy for Different K Values")
+plt.xlabel("K Value")
+plt.ylabel("Accuracy")
+plt.grid(True)
+
+plt.savefig("accuracy_plot.png")
+plt.show()
+
+# Step 10: Decision Boundary Visualization
+X_vis = df[["PetalLengthCm", "PetalWidthCm"]]
+y_vis = df["Species"]
+
+scaler_vis = StandardScaler()
+X_vis_scaled = scaler_vis.fit_transform(X_vis)
+
+knn_vis = KNeighborsClassifier(n_neighbors=3)
+knn_vis.fit(X_vis_scaled, y_vis)
+
+x_min, x_max = X_vis_scaled[:, 0].min() - 1, X_vis_scaled[:, 0].max() + 1
+y_min, y_max = X_vis_scaled[:, 1].min() - 1, X_vis_scaled[:, 1].max() + 1
+
+xx, yy = np.meshgrid(
+    np.arange(x_min, x_max, 0.02),
+    np.arange(y_min, y_max, 0.02)
+)
+
+Z = knn_vis.predict(np.c_[xx.ravel(), yy.ravel()])
+
+label_map = {
+    'Iris-setosa': 0,
+    'Iris-versicolor': 1,
+    'Iris-virginica': 2,
+    'setosa': 0,
+    'versicolor': 1,
+    'virginica': 2
+}
+
+Z_numeric = pd.Series(Z).map(label_map).values
+Z_numeric = Z_numeric.reshape(xx.shape)
+
+plt.figure(figsize=(8, 6))
+
+plt.contourf(xx, yy, Z_numeric, alpha=0.3)
+
+plt.scatter(
+    X_vis_scaled[:, 0],
+    X_vis_scaled[:, 1],
+    c=pd.factorize(y_vis)[0],
+    edgecolor='k'
+)
+
+plt.title("KNN Decision Boundary (K=3)")
+plt.xlabel("Petal Length (Scaled)")
+plt.ylabel("Petal Width (Scaled)")
+
+plt.savefig("decision_boundary.png")
+plt.show()
+
+print("\nTask Completed Successfully!")
